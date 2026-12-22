@@ -1,9 +1,13 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#7c3aed" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RapidGo" />
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%20%22RapidGo%20%5Cu2014%20Bike%2C%20Auto%20%26%20Car%20Ride%20Booking%22%2C%20%22short_name%22%3A%20%22RapidGo%22%2C%20%22description%22%3A%20%22Fast%20city%20ride-booking%20app%20for%20Bike%2C%20Auto%2C%20and%20Car%20rides%20at%20%5Cu20b910%20per%20kilometer%20with%20live%20map%20tracking%20and%20customer%20feedback.%22%2C%20%22start_url%22%3A%20%22./index.html%22%2C%20%22scope%22%3A%20%22./%22%2C%20%22display%22%3A%20%22standalone%22%2C%20%22orientation%22%3A%20%22portrait-primary%22%2C%20%22background_color%22%3A%20%22%2309090b%22%2C%20%22theme_color%22%3A%20%22%237c3aed%22%2C%20%22categories%22%3A%20%5B%22travel%22%2C%20%22navigation%22%2C%20%22lifestyle%22%5D%2C%20%22lang%22%3A%20%22en-IN%22%2C%20%22icons%22%3A%20%5B%7B%22src%22%3A%20%22data%3Aimage/svg%2Bxml%2C%253Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20192%20192%27%253E%253Cdefs%253E%253ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%253E%253Cstop%20offset%3D%270%2525%27%20stop-color%3D%27%25238b5cf6%27/%253E%253Cstop%20offset%3D%27100%2525%27%20stop-color%3D%27%25235b21b6%27/%253E%253C/linearGradient%253E%253C/defs%253E%253Crect%20width%3D%27192%27%20height%3D%27192%27%20rx%3D%2740%27%20fill%3D%27url%28%2523g%29%27/%253E%253Cpath%20d%3D%27M106%2032L52%20104h38l-8%2056%2054-72H98l8-56z%27%20fill%3D%27%2523ffffff%27%20stroke%3D%27%2523ffffff%27%20stroke-width%3D%274%27%20stroke-linejoin%3D%27round%27/%253E%253C/svg%253E%22%2C%20%22sizes%22%3A%20%22192x192%22%2C%20%22type%22%3A%20%22image/svg%2Bxml%22%2C%20%22purpose%22%3A%20%22any%20maskable%22%7D%2C%20%7B%22src%22%3A%20%22data%3Aimage/svg%2Bxml%2C%253Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20512%20512%27%253E%253Cdefs%253E%253ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%253E%253Cstop%20offset%3D%270%2525%27%20stop-color%3D%27%25238b5cf6%27/%253E%253Cstop%20offset%3D%27100%2525%27%20stop-color%3D%27%25235b21b6%27/%253E%253C/linearGradient%253E%253C/defs%253E%253Crect%20width%3D%27512%27%20height%3D%27512%27%20rx%3D%27108%27%20fill%3D%27url%28%2523g%29%27/%253E%253Cpath%20d%3D%27M282%2088L138%20278h102l-22%20146%20144-190H260l22-146z%27%20fill%3D%27%2523ffffff%27%20stroke%3D%27%2523ffffff%27%20stroke-width%3D%2710%27%20stroke-linejoin%3D%27round%27/%253E%253C/svg%253E%22%2C%20%22sizes%22%3A%20%22512x512%22%2C%20%22type%22%3A%20%22image/svg%2Bxml%22%2C%20%22purpose%22%3A%20%22any%20maskable%22%7D%5D%7D" />
   <title>RapidGo — Bike, Auto &amp; Car Ride Booking</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -135,6 +139,10 @@
       <div class="hidden items-center gap-2 rounded-full border border-purple-500/30 bg-purple-950/50 px-3 py-1.5 text-xs font-semibold text-purple-200 sm:flex">
         <span class="h-2 w-2 rounded-full bg-purple-400 animate-pulse"></span>
         <span>Chennai, Tamil Nadu</span>
+      </div>
+      <div class="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-1 text-[11px] font-bold text-emerald-300 md:flex" title="Includes manifest.json and sw.js in rapidgo-pwa.zip">
+        <i data-lucide="download" class="h-3 w-3"></i>
+        <span>PWA Ready</span>
       </div>
     </div>
 
@@ -1351,3 +1359,4 @@
   </script>
 </body>
 </html>
+
