@@ -1,0 +1,1353 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RapidGo — Bike, Auto &amp; Car Ride Booking</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --purple-600: #7c3aed;
+      --purple-700: #6d28d9;
+      --purple-500: #8b5cf6;
+      --purple-100: #ede9fe;
+      --obsidian: #09090b;
+      --obsidian-soft: #14141b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(124, 58, 237, 0.24), transparent 36%),
+        radial-gradient(circle at 88% 92%, rgba(168, 85, 247, 0.16), transparent 34%),
+        #09090b;
+      color: #09090b;
+      min-height: 100vh;
+    }
+
+    .page-panel {
+      animation: fadeSlide 0.28s ease;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .purple-glow {
+      box-shadow: 0 12px 34px -10px rgba(124, 58, 237, 0.55);
+    }
+
+    .glass-header {
+      background: rgba(9, 9, 11, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    #rideMap {
+      height: 360px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 1;
+    }
+
+    .leaflet-container {
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .range-purple {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #e4e4e7;
+      outline: none;
+    }
+    .range-purple::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #7c3aed;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.45);
+      cursor: pointer;
+    }
+    .range-purple::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #7c3aed;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(124, 58, 237, 0.45);
+      cursor: pointer;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="antialiased">
+  <!-- Toast notification -->
+  <div id="toast" class="fixed top-4 right-4 z-[100] hidden max-w-sm rounded-xl border border-purple-400/40 bg-zinc-950 px-4 py-3 text-sm font-medium text-white shadow-2xl transition-all">
+    <div class="flex items-center gap-2.5">
+      <span id="toastIcon" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white"></span>
+      <span id="toastMsg"></span>
+    </div>
+  </div>
+
+  <!-- Top Sticky Header -->
+  <header class="glass-header sticky top-0 z-50 border-b border-white/10">
+    <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-purple-800 text-white purple-glow">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" />
+          </svg>
+        </div>
+        <div>
+          <span class="block text-lg font-extrabold tracking-tight text-white leading-none">Rapid<span class="text-purple-400">Go</span></span>
+          <span class="block text-[11px] font-medium text-zinc-400">Flat ₹10 / km • Fast City Rides</span>
+        </div>
+      </div>
+
+      <div class="hidden items-center gap-2 rounded-full border border-purple-500/30 bg-purple-950/50 px-3 py-1.5 text-xs font-semibold text-purple-200 sm:flex">
+        <span class="h-2 w-2 rounded-full bg-purple-400 animate-pulse"></span>
+        <span>Chennai, Tamil Nadu</span>
+      </div>
+    </div>
+
+    <!-- 4-Page Progress Stepper -->
+    <nav aria-label="Booking steps" class="mx-auto max-w-5xl px-4 pb-3 sm:px-6">
+      <div class="grid grid-cols-4 gap-2" id="stepperNav">
+        <button type="button" data-step="1" class="step-btn group flex items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-all sm:px-3">
+          <span class="step-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">1</span>
+          <span class="hidden sm:inline truncate">Customer</span>
+        </button>
+        <button type="button" data-step="2" class="step-btn group flex items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-all sm:px-3">
+          <span class="step-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">2</span>
+          <span class="hidden sm:inline truncate">Vehicle</span>
+        </button>
+        <button type="button" data-step="3" class="step-btn group flex items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-all sm:px-3">
+          <span class="step-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">3</span>
+          <span class="hidden sm:inline truncate">Location</span>
+        </button>
+        <button type="button" data-step="4" class="step-btn group flex items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-all sm:px-3">
+          <span class="step-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold">4</span>
+          <span class="hidden sm:inline truncate">Map &amp; Feedback</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+
+    <!-- ==================== PAGE 1: CUSTOMER DETAILS ==================== -->
+    <section id="page1" class="page-panel">
+      <div class="overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl">
+        <div class="grid md:grid-cols-5">
+          <!-- Left Purple + Black Hero Panel -->
+          <div class="relative flex flex-col justify-between overflow-hidden bg-zinc-950 p-6 text-white sm:p-8 md:col-span-2">
+            <div class="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full bg-purple-600/35 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-purple-500/25 blur-3xl"></div>
+
+            <div class="relative z-10">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/15 px-3 py-1 text-xs font-semibold text-purple-200">
+                <i data-lucide="sparkles" class="h-3.5 w-3.5"></i>
+                Page 1 of 4
+              </span>
+              <h1 class="mt-4 text-3xl font-extrabold tracking-tight leading-tight sm:text-4xl">
+                Ride Smarter in <span class="text-purple-400">Minutes</span>
+              </h1>
+              <p class="mt-3 text-sm text-zinc-300 leading-relaxed">
+                Enter your details once to unlock instant Bike, Auto, and Car pickups at a simple <strong class="text-white">₹10 per kilometer</strong> fare.
+              </p>
+            </div>
+
+            <div class="relative z-10 mt-8 space-y-3">
+              <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white">
+                  <i data-lucide="shield-check" class="h-4 w-4"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-white">Verified Captains</p>
+                  <p class="text-[11px] text-zinc-400">Safe rides with live map tracking</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white">
+                  <i data-lucide="indian-rupee" class="h-4 w-4"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-white">Transparent ₹10 / km</p>
+                  <p class="text-[11px] text-zinc-400">No hidden surge charges</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Crisp White Customer Form -->
+          <form id="customerForm" class="p-6 sm:p-8 md:col-span-3" novalidate>
+            <div class="mb-6">
+              <h2 class="text-xl font-extrabold text-zinc-950">Customer Details</h2>
+              <p class="mt-1 text-sm text-zinc-500">Tell us who's riding so your captain can reach you easily.</p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="sm:col-span-2">
+                <label for="custName" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Full Name <span class="text-purple-600">*</span></label>
+                <div class="relative">
+                  <i data-lucide="user" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"></i>
+                  <input id="custName" type="text" required placeholder="e.g., Arjun Kumar"
+                    class="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-3 pl-10 pr-4 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20" />
+                </div>
+                <p id="errName" class="mt-1 hidden text-xs font-medium text-red-600">Please enter your full name.</p>
+              </div>
+
+              <div>
+                <label for="custPhone" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Mobile Number <span class="text-purple-600">*</span></label>
+                <div class="flex rounded-xl border border-zinc-200 bg-zinc-50 focus-within:border-purple-600 focus-within:bg-white focus-within:ring-2 focus-within:ring-purple-600/20">
+                  <span class="flex items-center border-r border-zinc-200 px-3 text-sm font-bold text-zinc-600">+91</span>
+                  <input id="custPhone" type="tel" maxlength="10" inputmode="numeric" required placeholder="9876543210"
+                    class="w-full bg-transparent px-3 py-3 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:outline-none tabular-nums" />
+                </div>
+                <p id="errPhone" class="mt-1 hidden text-xs font-medium text-red-600">Enter a valid 10-digit mobile number.</p>
+              </div>
+
+              <div>
+                <label for="custEmail" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Email Address</label>
+                <div class="relative">
+                  <i data-lucide="mail" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"></i>
+                  <input id="custEmail" type="email" placeholder="arjun@example.com"
+                    class="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-3 pl-10 pr-4 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20" />
+                </div>
+              </div>
+
+              <div>
+                <label for="custGender" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Gender Preference</label>
+                <select id="custGender"
+                  class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-3 text-sm font-medium text-zinc-950 focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20">
+                  <option value="Prefer not to say">Prefer not to say</option>
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="custEmergency" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Emergency Contact</label>
+                <div class="relative">
+                  <i data-lucide="phone-call" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"></i>
+                  <input id="custEmergency" type="tel" maxlength="10" inputmode="numeric" placeholder="Optional 10-digit no."
+                    class="w-full rounded-xl border border-zinc-200 bg-zinc-50 py-3 pl-10 pr-4 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20 tabular-nums" />
+                </div>
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-700">Comfort Preferences</label>
+                <div class="flex flex-wrap gap-2" id="comfortChips">
+                  <button type="button" data-comfort="Fast Route" class="comfort-chip rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Fast Route</button>
+                  <button type="button" data-comfort="Quiet Ride" class="comfort-chip rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Quiet Ride</button>
+                  <button type="button" data-comfort="AC Preferred" class="comfort-chip rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">AC Preferred</button>
+                  <button type="button" data-comfort="Extra Helmet" class="comfort-chip rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Extra Helmet</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-7 flex items-center justify-end">
+              <button type="submit"
+                class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-purple-700 focus:outline-none focus:ring-4 focus:ring-purple-600/30 purple-glow sm:w-auto">
+                Continue to Vehicle Selection
+                <i data-lucide="arrow-right" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: VEHICLE SELECTION ==================== -->
+    <section id="page2" class="page-panel hidden">
+      <div class="overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl">
+        <div class="flex flex-col gap-4 border-b border-zinc-100 bg-zinc-950 p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <div>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/15 px-3 py-1 text-xs font-semibold text-purple-200">
+              Page 2 of 4
+            </span>
+            <h2 class="mt-2.5 text-2xl font-extrabold tracking-tight">Choose Your Ride &amp; Vehicle</h2>
+            <p class="mt-1 text-sm text-zinc-400">Pick a Bike, Auto, or Car model — every ride is billed at a clear <strong class="text-purple-300">₹10 / km</strong>.</p>
+          </div>
+          <div class="flex flex-wrap gap-2" id="vehicleFilters">
+            <button type="button" data-cat="All" class="v-filter rounded-xl px-4 py-2 text-xs font-bold transition">All</button>
+            <button type="button" data-cat="Bike" class="v-filter rounded-xl px-4 py-2 text-xs font-bold transition">Bike</button>
+            <button type="button" data-cat="Auto" class="v-filter rounded-xl px-4 py-2 text-xs font-bold transition">Auto</button>
+            <button type="button" data-cat="Car" class="v-filter rounded-xl px-4 py-2 text-xs font-bold transition">Car</button>
+          </div>
+        </div>
+
+        <div class="p-6 sm:p-8">
+          <div id="vehicleGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"></div>
+
+          <div class="mt-7 flex flex-col-reverse gap-3 border-t border-zinc-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" data-goto="1" class="nav-btn inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-5 py-3 text-sm font-bold text-zinc-700 transition hover:bg-zinc-50">
+              <i data-lucide="arrow-left" class="h-4 w-4"></i>
+              Back to Details
+            </button>
+            <div class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+              <div id="selectedVehiclePill" class="rounded-xl bg-purple-50 px-4 py-2 text-center text-xs font-bold text-purple-800 sm:text-left">
+                No vehicle selected
+              </div>
+              <button type="button" id="toPage3Btn"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:bg-zinc-300 purple-glow">
+                Continue to Location
+                <i data-lucide="arrow-right" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: PICKUP & DROP LOCATION ==================== -->
+    <section id="page3" class="page-panel hidden">
+      <div class="overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl">
+        <div class="border-b border-zinc-100 bg-zinc-950 p-6 text-white sm:px-8">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/15 px-3 py-1 text-xs font-semibold text-purple-200">
+            Page 3 of 4
+          </span>
+          <h2 class="mt-2.5 text-2xl font-extrabold tracking-tight">Pickup &amp; Drop Location</h2>
+          <p class="mt-1 text-sm text-zinc-400">Select your comfortable pickup &amp; drop points — fare is calculated at <strong class="text-purple-300">1 km = ₹10</strong>.</p>
+        </div>
+
+        <div class="grid gap-6 p-6 sm:p-8 lg:grid-cols-5">
+          <!-- Left Location Selector -->
+          <div class="space-y-5 lg:col-span-3">
+            <div class="relative rounded-2xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5">
+              <div class="space-y-4">
+                <div>
+                  <label for="pickupSelect" class="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-700">
+                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-purple-600 text-[10px] font-extrabold text-white">P</span>
+                    Pickup Location
+                  </label>
+                  <select id="pickupSelect"
+                    class="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm font-semibold text-zinc-950 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20"></select>
+                </div>
+
+                <div class="flex items-center justify-center">
+                  <button type="button" id="swapBtn" title="Swap pickup and drop locations"
+                    class="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3.5 py-1.5 text-xs font-bold text-purple-700 transition hover:bg-purple-100">
+                    <i data-lucide="arrow-up-down" class="h-3.5 w-3.5"></i>
+                    Swap Locations
+                  </button>
+                </div>
+
+                <div>
+                  <label for="dropSelect" class="mb-1.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-700">
+                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-950 text-[10px] font-extrabold text-white">D</span>
+                    Drop Location
+                  </label>
+                  <select id="dropSelect"
+                    class="w-full rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm font-semibold text-zinc-950 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20"></select>
+                </div>
+              </div>
+              <p id="sameLocWarn" class="mt-3 hidden rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                Pickup and drop are the same. Pick a different drop location or adjust distance below.
+              </p>
+            </div>
+
+            <!-- Comfortable Landmark Chips -->
+            <div>
+              <p class="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-600">Quick-Set Popular Drop Points</p>
+              <div id="quickDropChips" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Landmark Note -->
+            <div>
+              <label for="landmarkInput" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Pickup Spot / Comfort Note (Optional)</label>
+              <input id="landmarkInput" type="text" placeholder="e.g., Near Metro Gate 2, opposite coffee shop"
+                class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20" />
+            </div>
+
+            <!-- Distance Adjuster (Override) -->
+            <div class="rounded-2xl border border-zinc-200 bg-white p-4">
+              <div class="mb-2 flex items-center justify-between">
+                <label for="distanceSlider" class="text-xs font-bold uppercase tracking-wider text-zinc-700">Adjust Distance (optional override)</label>
+                <button type="button" id="resetDistBtn" class="text-xs font-semibold text-purple-600 hover:underline">Use Route Distance</button>
+              </div>
+              <input id="distanceSlider" type="range" min="1" max="30" step="0.5" value="5" class="range-purple w-full" />
+              <div class="mt-1.5 flex justify-between text-[11px] font-medium text-zinc-500 tabular-nums">
+                <span>1 km (₹10)</span>
+                <span id="sliderValueLabel" class="font-bold text-purple-700">5.0 km</span>
+                <span>30 km (₹300)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Fare Summary Card -->
+          <div class="flex flex-col justify-between rounded-2xl bg-zinc-950 p-6 text-white lg:col-span-2">
+            <div>
+              <div class="flex items-center justify-between border-b border-white/10 pb-4">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Fare Estimate</span>
+                <span class="rounded-full bg-purple-600/25 px-2.5 py-1 text-[11px] font-bold text-purple-200">₹10 / km</span>
+              </div>
+
+              <div class="mt-5 space-y-3.5 text-sm">
+                <div class="flex items-start justify-between gap-3">
+                  <span class="text-zinc-400">Rider</span>
+                  <span id="sumRider" class="text-right font-semibold text-white">—</span>
+                </div>
+                <div class="flex items-start justify-between gap-3">
+                  <span class="text-zinc-400">Vehicle</span>
+                  <span id="sumVehicle" class="text-right font-semibold text-white">—</span>
+                </div>
+                <div class="flex items-start justify-between gap-3">
+                  <span class="text-zinc-400">Pickup</span>
+                  <span id="sumPickup" class="text-right font-semibold text-purple-200">—</span>
+                </div>
+                <div class="flex items-start justify-between gap-3">
+                  <span class="text-zinc-400">Drop</span>
+                  <span id="sumDrop" class="text-right font-semibold text-white">—</span>
+                </div>
+                <div class="border-t border-white/10 pt-3.5 flex items-center justify-between">
+                  <span class="text-zinc-400">Distance</span>
+                  <span id="sumDistance" class="font-bold text-white tabular-nums">0.0 km</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-zinc-400">Est. Time</span>
+                  <span id="sumEta" class="font-semibold text-white tabular-nums">0 mins</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-zinc-400">Rate</span>
+                  <span class="font-semibold text-zinc-200 tabular-nums">₹10 × <span id="sumDistRate">0</span> km</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 rounded-2xl border border-purple-500/30 bg-gradient-to-br from-purple-600/25 to-purple-950/50 p-4">
+              <div class="flex items-baseline justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-200">Total Fare</span>
+                <span id="sumTotalFare" class="text-3xl font-extrabold tracking-tight text-white tabular-nums">₹0</span>
+              </div>
+              <p class="mt-1 text-[11px] text-purple-200/80">Includes zero hidden platform fees.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col-reverse gap-3 border-t border-zinc-100 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <button type="button" data-goto="2" class="nav-btn inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-5 py-3 text-sm font-bold text-zinc-700 transition hover:bg-zinc-50">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i>
+            Back to Vehicle
+          </button>
+          <button type="button" id="toPage4Btn"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-purple-700 purple-glow">
+            Confirm Ride &amp; Open Map
+            <i data-lucide="map-pin" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: GOOGLE MAP & FEEDBACK ==================== -->
+    <section id="page4" class="page-panel hidden">
+      <div class="space-y-6">
+        <!-- Map Card -->
+        <div class="overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl">
+          <div class="flex flex-col gap-3 bg-zinc-950 p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <div>
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+                <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                Page 4 of 4 • Ride Confirmed
+              </span>
+              <h2 class="mt-2 text-2xl font-extrabold tracking-tight">Live Route &amp; Google Map</h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="modeStreetBtn" class="map-mode-btn rounded-xl px-3.5 py-2 text-xs font-bold transition">Interactive Map</button>
+              <button type="button" id="modeGoogleBtn" class="map-mode-btn rounded-xl px-3.5 py-2 text-xs font-bold transition">Google Maps Embed</button>
+              <a id="openGoogleMapsLink" href="#" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-purple-100">
+                <i data-lucide="external-link" class="h-3.5 w-3.5 text-purple-600"></i>
+                Open in Google Maps
+              </a>
+            </div>
+          </div>
+
+          <!-- Ride Summary Strip -->
+          <div class="grid grid-cols-2 gap-3 border-b border-zinc-100 bg-purple-50/70 px-6 py-4 sm:grid-cols-4 sm:px-8">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Customer</p>
+              <p id="mapRider" class="truncate text-sm font-extrabold text-zinc-950">—</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Vehicle</p>
+              <p id="mapVehicle" class="truncate text-sm font-extrabold text-purple-700">—</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Distance</p>
+              <p id="mapDistance" class="text-sm font-extrabold text-zinc-950 tabular-nums">—</p>
+            </div>
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Total Fare</p>
+              <p id="mapFare" class="text-sm font-extrabold text-zinc-950 tabular-nums">—</p>
+            </div>
+          </div>
+
+          <div class="p-6 sm:p-8">
+            <!-- Street Map Container -->
+            <div id="streetMapWrap">
+              <div id="rideMap" class="border border-zinc-200 shadow-inner"></div>
+              <div class="mt-4 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-3">
+                  <button type="button" id="toggleSimBtn"
+                    class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-600 text-white transition hover:bg-purple-700">
+                    <i data-lucide="play" class="h-4 w-4"></i>
+                  </button>
+                  <div>
+                    <p id="simStatus" class="text-sm font-bold text-zinc-950">Ready to track captain</p>
+                    <p id="simRouteText" class="text-xs text-zinc-500">—</p>
+                  </div>
+                </div>
+                <div class="w-full sm:w-48">
+                  <div class="mb-1 flex justify-between text-[11px] font-bold text-zinc-600 tabular-nums">
+                    <span>Trip Progress</span>
+                    <span id="simPct">0%</span>
+                  </div>
+                  <div class="h-2.5 w-full overflow-hidden rounded-full bg-zinc-200">
+                    <div id="simBar" class="h-full rounded-full bg-gradient-to-r from-purple-600 to-zinc-950 transition-all duration-200" style="width: 0%"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Google Maps Embed Container -->
+            <div id="googleMapWrap" class="hidden">
+              <div class="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+                <iframe id="googleMapFrame" title="Google Maps Route" width="100%" height="360" style="border:0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="about:blank"></iframe>
+              </div>
+              <p class="mt-2.5 text-xs text-zinc-500">
+                Showing live Google Maps view for your selected pickup &amp; drop corridor. Use <strong class="text-zinc-800">Open in Google Maps</strong> above for turn-by-turn navigation.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feedback Card -->
+        <div class="overflow-hidden rounded-3xl border border-white/10 bg-white shadow-2xl">
+          <div class="border-b border-zinc-100 px-6 py-5 sm:px-8">
+            <h3 class="text-xl font-extrabold text-zinc-950">Customer Feedback</h3>
+            <p class="mt-1 text-sm text-zinc-500">How was your RapidGo experience? Rate your ride below.</p>
+          </div>
+
+          <div class="grid gap-6 p-6 sm:p-8 lg:grid-cols-5">
+            <form id="feedbackForm" class="space-y-5 lg:col-span-3">
+              <div>
+                <p class="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-700">Star Rating <span class="text-purple-600">*</span></p>
+                <div class="flex items-center gap-2" id="starContainer">
+                  <button type="button" data-star="1" class="star-btn p-1 transition hover:scale-110" aria-label="Rate 1 star">
+                    <i data-lucide="star" class="h-8 w-8 text-zinc-300"></i>
+                  </button>
+                  <button type="button" data-star="2" class="star-btn p-1 transition hover:scale-110" aria-label="Rate 2 stars">
+                    <i data-lucide="star" class="h-8 w-8 text-zinc-300"></i>
+                  </button>
+                  <button type="button" data-star="3" class="star-btn p-1 transition hover:scale-110" aria-label="Rate 3 stars">
+                    <i data-lucide="star" class="h-8 w-8 text-zinc-300"></i>
+                  </button>
+                  <button type="button" data-star="4" class="star-btn p-1 transition hover:scale-110" aria-label="Rate 4 stars">
+                    <i data-lucide="star" class="h-8 w-8 text-zinc-300"></i>
+                  </button>
+                  <button type="button" data-star="5" class="star-btn p-1 transition hover:scale-110" aria-label="Rate 5 stars">
+                    <i data-lucide="star" class="h-8 w-8 text-zinc-300"></i>
+                  </button>
+                  <span id="ratingLabel" class="ml-2 text-sm font-bold text-purple-700">Tap to rate</span>
+                </div>
+                <p id="errRating" class="mt-1 hidden text-xs font-medium text-red-600">Please select a star rating before submitting.</p>
+              </div>
+
+              <div>
+                <p class="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-700">What did you like?</p>
+                <div class="flex flex-wrap gap-2" id="feedbackTags">
+                  <button type="button" data-tag="Clean Vehicle" class="fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Clean Vehicle</button>
+                  <button type="button" data-tag="Polite Captain" class="fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Polite Captain</button>
+                  <button type="button" data-tag="On-Time Pickup" class="fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">On-Time Pickup</button>
+                  <button type="button" data-tag="Smooth Driving" class="fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Smooth Driving</button>
+                  <button type="button" data-tag="Fair ₹10/km Price" class="fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400">Fair ₹10/km Price</button>
+                </div>
+              </div>
+
+              <div>
+                <label for="feedbackComment" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-700">Your Feedback</label>
+                <textarea id="feedbackComment" rows="3" placeholder="Share your ride experience, captain behavior, or suggestions..."
+                  class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-950 placeholder:text-zinc-400 focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20"></textarea>
+              </div>
+
+              <div class="flex flex-wrap gap-3">
+                <button type="submit"
+                  class="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-purple-700 purple-glow">
+                  <i data-lucide="send" class="h-4 w-4"></i>
+                  Submit Feedback
+                </button>
+                <button type="button" id="newRideBtn"
+                  class="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-950 bg-zinc-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-zinc-800">
+                  <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+                  Book Another Ride
+                </button>
+              </div>
+            </form>
+
+            <!-- Recent Feedback Log -->
+            <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 lg:col-span-2">
+              <div class="mb-3 flex items-center justify-between">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-zinc-700">Your Submitted Reviews</h4>
+                <span id="reviewCount" class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">0</span>
+              </div>
+              <div id="reviewsList" class="space-y-3">
+                <p class="rounded-xl border border-dashed border-zinc-300 bg-white p-4 text-center text-xs font-medium text-zinc-500">
+                  No reviews yet. Submit your rating to see it saved here.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between border-t border-zinc-100 px-6 py-4 sm:px-8">
+            <button type="button" data-goto="3" class="nav-btn inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50">
+              <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>
+              Edit Location
+            </button>
+            <span class="text-xs font-medium text-zinc-400">RapidGo Frontend Prototype</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ---------- Data Inventory (Verified Chennai Coordinates) ----------
+    const LOCATIONS = [
+      { id: 'tnagar', name: 'T. Nagar', sub: 'Panagal Park / Pondy Bazaar', lat: 13.0418, lng: 80.2341 },
+      { id: 'annanagar', name: 'Anna Nagar', sub: 'Tower Park / 2nd Avenue', lat: 13.0850, lng: 80.2101 },
+      { id: 'adyar', name: 'Adyar', sub: 'Sardar Patel Road / Signal', lat: 13.0040, lng: 80.2570 },
+      { id: 'marina', name: 'Marina Beach', sub: 'Lighthouse Promenade', lat: 13.0542, lng: 80.2837 },
+      { id: 'central', name: 'Chennai Central', sub: 'Railway Station & Metro', lat: 13.0825, lng: 80.2750 },
+      { id: 'airport', name: 'Chennai Airport', sub: 'Meenambakkam Terminal', lat: 12.9900, lng: 80.1693 },
+      { id: 'guindy', name: 'Guindy', sub: 'Metro & Race Course', lat: 13.0067, lng: 80.2206 },
+      { id: 'velachery', name: 'Velachery', sub: 'Main Road / MRTS Hub', lat: 12.9758, lng: 80.2205 }
+    ];
+
+    const VEHICLES = [
+      { id: 'bike-activa', category: 'Bike', name: 'Honda Activa 6G', seats: '1 Seat', eta: '2 min', tag: 'Quickest', color: '#7c3aed', desc: 'Smooth scooter for fast solo trips' },
+      { id: 'bike-apache', category: 'Bike', name: 'TVS Apache RTR 160', seats: '1 Seat', eta: '3 min', tag: 'Sporty', color: '#6d28d9', desc: 'Beat city traffic with ease' },
+      { id: 'bike-pulsar', category: 'Bike', name: 'Bajaj Pulsar 150', seats: '1 Seat', eta: '4 min', tag: 'Popular', color: '#5b21b6', desc: 'Comfortable pillion ride' },
+      { id: 'auto-bajaj', category: 'Auto', name: 'Bajaj RE Compact', seats: '3 Seats', eta: '3 min', tag: 'Best Value', color: '#09090b', desc: 'Classic spacious 3-wheeler' },
+      { id: 'auto-piaggio', category: 'Auto', name: 'Piaggio Ape City', seats: '3 Seats', eta: '5 min', tag: 'Roomy', color: '#18181b', desc: 'Wide cabin for small bags' },
+      { id: 'car-dzire', category: 'Car', name: 'Maruti Suzuki Swift Dzire', seats: '4 Seats • AC', eta: '4 min', tag: 'Comfort', color: '#4c1d95', desc: 'AC sedan for relaxed travel' },
+      { id: 'car-aura', category: 'Car', name: 'Hyundai Aura', seats: '4 Seats • AC', eta: '5 min', tag: 'Premium', color: '#7c3aed', desc: 'Quiet cabin & extra legroom' },
+      { id: 'car-etios', category: 'Car', name: 'Toyota Etios', seats: '4 Seats • AC', eta: '6 min', tag: 'Extra Boot', color: '#27272a', desc: 'Great for airport drops' }
+    ];
+
+    const RATE_PER_KM = 10;
+
+    // ---------- App State ----------
+    const state = {
+      currentPage: 1,
+      maxUnlocked: 1,
+      customer: {
+        name: '',
+        phone: '',
+        email: '',
+        gender: 'Prefer not to say',
+        emergency: '',
+        comforts: []
+      },
+      vehicleFilter: 'All',
+      selectedVehicleId: 'bike-activa',
+      pickupId: 'tnagar',
+      dropId: 'marina',
+      landmark: '',
+      distanceOverride: null,
+      mapMode: 'street',
+      rating: 0,
+      feedbackTags: [],
+      reviews: []
+    };
+
+    try {
+      const saved = localStorage.getItem('rapidgo_reviews');
+      if (saved) state.reviews = JSON.parse(saved);
+    } catch (e) {}
+
+    // Leaflet references
+    let mapInstance = null;
+    let routeLine = null;
+    let pickupMarker = null;
+    let dropMarker = null;
+    let vehicleMarker = null;
+    let simInterval = null;
+    let simProgress = 0;
+    let simPlaying = false;
+
+    // ---------- Helpers ----------
+    function showToast(msg, iconName = 'check') {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastIcon = document.getElementById('toastIcon');
+      toastMsg.textContent = msg;
+      toastIcon.innerHTML = `<i data-lucide="${iconName}" class="h-3.5 w-3.5"></i>`;
+      toast.classList.remove('hidden');
+      lucide.createIcons();
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    }
+
+    function haversineKm(a, b) {
+      const R = 6371;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const h =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+      const straight = 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+      return Math.max(1.0, Math.round(straight * 1.28 * 10) / 10);
+    }
+
+    function getLocation(id) {
+      return LOCATIONS.find((l) => l.id === id) || LOCATIONS[0];
+    }
+
+    function getVehicle(id) {
+      return VEHICLES.find((v) => v.id === id) || VEHICLES[0];
+    }
+
+    function getDistanceKm() {
+      if (state.distanceOverride !== null) return state.distanceOverride;
+      const p = getLocation(state.pickupId);
+      const d = getLocation(state.dropId);
+      if (p.id === d.id) return 0;
+      return haversineKm(p, d);
+    }
+
+    function getFare(km) {
+      return Math.round(km * RATE_PER_KM);
+    }
+
+    function vehicleSVG(cat, color) {
+      if (cat === 'Bike') {
+        return `<svg viewBox="0 0 64 40" class="h-10 w-16" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="14" cy="28" r="8" fill="#f3e8ff"/>
+          <circle cx="50" cy="28" r="8" fill="#f3e8ff"/>
+          <path d="M14 28l10-12h14l12 12"/>
+          <path d="M26 16l-3-6h6"/>
+          <path d="M38 16l3-7h7"/>
+        </svg>`;
+      }
+      if (cat === 'Auto') {
+        return `<svg viewBox="0 0 64 40" class="h-10 w-16" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10 26V14a8 8 0 0 1 8-8h18l14 10v10H10z" fill="#f4f4f5"/>
+          <path d="M34 6v12h14"/>
+          <circle cx="18" cy="29" r="6" fill="#e9d5ff"/>
+          <circle cx="46" cy="29" r="6" fill="#e9d5ff"/>
+        </svg>`;
+      }
+      return `<svg viewBox="0 0 64 40" class="h-10 w-16" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 26l4-9 8-6h22l10 6 4 9H8z" fill="#f3e8ff"/>
+        <path d="M20 11v8h24v-4"/>
+        <circle cx="18" cy="28" r="6" fill="#e4e4e7"/>
+        <circle cx="46" cy="28" r="6" fill="#e4e4e7"/>
+      </svg>`;
+    }
+
+    // ---------- Navigation ----------
+    function goToPage(pageNum) {
+      if (pageNum > state.maxUnlocked) {
+        showToast('Please complete the previous step first.', 'alert-circle');
+        return;
+      }
+      state.currentPage = pageNum;
+      [1, 2, 3, 4].forEach((n) => {
+        document.getElementById(`page${n}`).classList.toggle('hidden', n !== pageNum);
+      });
+      renderStepper();
+      if (pageNum === 2) renderVehicles();
+      if (pageNum === 3) updateFareSummary();
+      if (pageNum === 4) {
+        renderMapPage();
+        renderReviews();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    function renderStepper() {
+      document.querySelectorAll('.step-btn').forEach((btn) => {
+        const s = Number(btn.dataset.step);
+        const numEl = btn.querySelector('.step-num');
+        const active = s === state.currentPage;
+        const unlocked = s <= state.maxUnlocked;
+        const done = s < state.currentPage;
+
+        btn.className =
+          'step-btn group flex items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold transition-all sm:px-3 ' +
+          (active
+            ? 'bg-purple-600 text-white purple-glow'
+            : done
+              ? 'bg-purple-950/70 text-purple-200 border border-purple-500/30 hover:bg-purple-900/70'
+              : unlocked
+                ? 'bg-white/10 text-white hover:bg-white/15'
+                : 'bg-white/5 text-zinc-500 cursor-not-allowed');
+
+        numEl.className =
+          'step-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ' +
+          (active
+            ? 'bg-white text-purple-700'
+            : done
+              ? 'bg-purple-500 text-white'
+              : 'bg-white/15 text-zinc-300');
+      });
+    }
+
+    // ---------- Page 1: Customer Form ----------
+    document.querySelectorAll('.comfort-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const val = chip.dataset.comfort;
+        const idx = state.customer.comforts.indexOf(val);
+        if (idx >= 0) {
+          state.customer.comforts.splice(idx, 1);
+          chip.className = 'comfort-chip rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400';
+        } else {
+          state.customer.comforts.push(val);
+          chip.className = 'comfort-chip rounded-full border border-purple-600 bg-purple-600 px-3.5 py-1.5 text-xs font-semibold text-white transition';
+        }
+      });
+    });
+
+    document.getElementById('custPhone').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+    });
+    document.getElementById('custEmergency').addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+    });
+
+    document.getElementById('customerForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      const email = document.getElementById('custEmail').value.trim();
+      const gender = document.getElementById('custGender').value;
+      const emergency = document.getElementById('custEmergency').value.trim();
+
+      let valid = true;
+      if (name.length < 2) {
+        document.getElementById('errName').classList.remove('hidden');
+        valid = false;
+      } else {
+        document.getElementById('errName').classList.add('hidden');
+      }
+
+      if (!/^\d{10}$/.test(phone)) {
+        document.getElementById('errPhone').classList.remove('hidden');
+        valid = false;
+      } else {
+        document.getElementById('errPhone').classList.add('hidden');
+      }
+
+      if (!valid) return;
+
+      state.customer = { ...state.customer, name, phone, email, gender, emergency };
+      state.maxUnlocked = Math.max(state.maxUnlocked, 2);
+      showToast(`Welcome, ${name}! Now pick your vehicle.`, 'user-check');
+      goToPage(2);
+    });
+
+    // ---------- Page 2: Vehicles ----------
+    function renderVehicleFilters() {
+      document.querySelectorAll('.v-filter').forEach((btn) => {
+        const active = btn.dataset.cat === state.vehicleFilter;
+        btn.className =
+          'v-filter rounded-xl px-4 py-2 text-xs font-bold transition ' +
+          (active
+            ? 'bg-purple-600 text-white purple-glow'
+            : 'bg-white/10 text-zinc-300 hover:bg-white/20 hover:text-white');
+      });
+    }
+
+    function renderVehicles() {
+      renderVehicleFilters();
+      const grid = document.getElementById('vehicleGrid');
+      const list =
+        state.vehicleFilter === 'All'
+          ? VEHICLES
+          : VEHICLES.filter((v) => v.category === state.vehicleFilter);
+
+      grid.innerHTML = list
+        .map((v) => {
+          const selected = v.id === state.selectedVehicleId;
+          return `
+            <button type="button" data-vid="${v.id}"
+              class="vehicle-card group flex h-full flex-col justify-between rounded-2xl border-2 p-4 text-left transition-all ${
+                selected
+                  ? 'border-purple-600 bg-purple-50/70 shadow-lg ring-2 ring-purple-600/20'
+                  : 'border-zinc-200 bg-white hover:border-purple-300 hover:shadow-md'
+              }">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    selected ? 'bg-purple-600 text-white' : 'bg-zinc-950 text-white'
+                  }">${v.category}</span>
+                  <span class="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">${v.tag}</span>
+                </div>
+                <div class="my-4 flex items-center justify-center rounded-xl bg-zinc-50 py-3">
+                  ${vehicleSVG(v.category, v.color)}
+                </div>
+                <h3 class="text-sm font-extrabold text-zinc-950 leading-snug">${v.name}</h3>
+                <p class="mt-1 text-xs text-zinc-500">${v.desc}</p>
+              </div>
+              <div class="mt-4 flex items-center justify-between border-t border-zinc-200/70 pt-3">
+                <div class="text-[11px] font-semibold text-zinc-600">${v.seats} • ${v.eta}</div>
+                <div class="text-xs font-extrabold text-purple-700 tabular-nums">₹10/km</div>
+              </div>
+            </button>
+          `;
+        })
+        .join('');
+
+      grid.querySelectorAll('.vehicle-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          state.selectedVehicleId = card.dataset.vid;
+          renderVehicles();
+          const v = getVehicle(state.selectedVehicleId);
+          showToast(`Selected ${v.category}: ${v.name}`, 'check');
+        });
+      });
+
+      const chosen = getVehicle(state.selectedVehicleId);
+      document.getElementById('selectedVehiclePill').textContent =
+        `Selected: ${chosen.category} — ${chosen.name}`;
+    }
+
+    document.querySelectorAll('.v-filter').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.vehicleFilter = btn.dataset.cat;
+        renderVehicles();
+      });
+    });
+
+    document.getElementById('toPage3Btn').addEventListener('click', () => {
+      state.maxUnlocked = Math.max(state.maxUnlocked, 3);
+      goToPage(3);
+    });
+
+    // ---------- Page 3: Locations & Fare ----------
+    function initLocationSelectors() {
+      const pickupSel = document.getElementById('pickupSelect');
+      const dropSel = document.getElementById('dropSelect');
+      const optionsHtml = LOCATIONS.map(
+        (l) => `<option value="${l.id}">${l.name} — ${l.sub}</option>`
+      ).join('');
+      pickupSel.innerHTML = optionsHtml;
+      dropSel.innerHTML = optionsHtml;
+      pickupSel.value = state.pickupId;
+      dropSel.value = state.dropId;
+
+      const quickWrap = document.getElementById('quickDropChips');
+      quickWrap.innerHTML = LOCATIONS.slice(0, 6)
+        .map(
+          (l) => `<button type="button" data-qdrop="${l.id}" class="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-500 hover:bg-purple-50 hover:text-purple-700">${l.name}</button>`
+        )
+        .join('');
+
+      quickWrap.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.dropId = btn.dataset.qdrop;
+          state.distanceOverride = null;
+          dropSel.value = state.dropId;
+          updateFareSummary();
+        });
+      });
+
+      pickupSel.addEventListener('change', (e) => {
+        state.pickupId = e.target.value;
+        state.distanceOverride = null;
+        updateFareSummary();
+      });
+      dropSel.addEventListener('change', (e) => {
+        state.dropId = e.target.value;
+        state.distanceOverride = null;
+        updateFareSummary();
+      });
+
+      document.getElementById('swapBtn').addEventListener('click', () => {
+        const tmp = state.pickupId;
+        state.pickupId = state.dropId;
+        state.dropId = tmp;
+        pickupSel.value = state.pickupId;
+        dropSel.value = state.dropId;
+        updateFareSummary();
+      });
+
+      document.getElementById('landmarkInput').addEventListener('input', (e) => {
+        state.landmark = e.target.value.trim();
+      });
+
+      document.getElementById('distanceSlider').addEventListener('input', (e) => {
+        state.distanceOverride = parseFloat(e.target.value);
+        updateFareSummary();
+      });
+
+      document.getElementById('resetDistBtn').addEventListener('click', () => {
+        state.distanceOverride = null;
+        updateFareSummary();
+      });
+    }
+
+    function updateFareSummary() {
+      const p = getLocation(state.pickupId);
+      const d = getLocation(state.dropId);
+      const v = getVehicle(state.selectedVehicleId);
+      const km = getDistanceKm();
+      const fare = getFare(km);
+      const sameLoc = p.id === d.id && state.distanceOverride === null;
+
+      document.getElementById('sameLocWarn').classList.toggle('hidden', !sameLoc);
+      document.getElementById('distanceSlider').value = km > 0 ? Math.min(30, Math.max(1, km)) : 1;
+      document.getElementById('sliderValueLabel').textContent = `${km.toFixed(1)} km`;
+
+      const speedKmh = v.category === 'Bike' ? 28 : v.category === 'Auto' ? 22 : 26;
+      const etaMins = km > 0 ? Math.max(4, Math.round((km / speedKmh) * 60)) : 0;
+
+      document.getElementById('sumRider').textContent = state.customer.name || 'Guest Rider';
+      document.getElementById('sumVehicle').textContent = `${v.category} • ${v.name}`;
+      document.getElementById('sumPickup').textContent = p.name;
+      document.getElementById('sumDrop').textContent = d.name;
+      document.getElementById('sumDistance').textContent = `${km.toFixed(1)} km`;
+      document.getElementById('sumDistRate').textContent = km.toFixed(1);
+      document.getElementById('sumEta').textContent = `${etaMins} mins`;
+      document.getElementById('sumTotalFare').textContent = `₹${fare}`;
+    }
+
+    document.getElementById('toPage4Btn').addEventListener('click', () => {
+      const km = getDistanceKm();
+      if (km <= 0) {
+        showToast('Choose a different drop location or adjust distance.', 'alert-circle');
+        return;
+      }
+      state.maxUnlocked = 4;
+      showToast('Ride confirmed! Loading your route map.', 'map-pin');
+      goToPage(4);
+    });
+
+    // ---------- Page 4: Maps & Live Simulation ----------
+    function renderMapModeButtons() {
+      const streetBtn = document.getElementById('modeStreetBtn');
+      const googleBtn = document.getElementById('modeGoogleBtn');
+      const isStreet = state.mapMode === 'street';
+
+      streetBtn.className =
+        'map-mode-btn rounded-xl px-3.5 py-2 text-xs font-bold transition ' +
+        (isStreet ? 'bg-purple-600 text-white purple-glow' : 'bg-white/10 text-zinc-300 hover:bg-white/20');
+      googleBtn.className =
+        'map-mode-btn rounded-xl px-3.5 py-2 text-xs font-bold transition ' +
+        (!isStreet ? 'bg-purple-600 text-white purple-glow' : 'bg-white/10 text-zinc-300 hover:bg-white/20');
+
+      document.getElementById('streetMapWrap').classList.toggle('hidden', !isStreet);
+      document.getElementById('googleMapWrap').classList.toggle('hidden', isStreet);
+    }
+
+    document.getElementById('modeStreetBtn').addEventListener('click', () => {
+      state.mapMode = 'street';
+      renderMapModeButtons();
+      if (mapInstance) setTimeout(() => mapInstance.invalidateSize(), 120);
+    });
+    document.getElementById('modeGoogleBtn').addEventListener('click', () => {
+      state.mapMode = 'google';
+      renderMapModeButtons();
+    });
+
+    function renderMapPage() {
+      const p = getLocation(state.pickupId);
+      const d = getLocation(state.dropId);
+      const v = getVehicle(state.selectedVehicleId);
+      const km = getDistanceKm();
+      const fare = getFare(km);
+
+      document.getElementById('mapRider').textContent = state.customer.name || 'Guest Rider';
+      document.getElementById('mapVehicle').textContent = `${v.category}: ${v.name}`;
+      document.getElementById('mapDistance').textContent = `${km.toFixed(1)} km`;
+      document.getElementById('mapFare').textContent = `₹${fare}`;
+      document.getElementById('simRouteText').textContent = `${p.name} → ${d.name}${state.landmark ? ' • ' + state.landmark : ''}`;
+
+      const gmapsDirUrl = `https://www.google.com/maps/dir/?api=1&origin=${p.lat},${p.lng}&destination=${d.lat},${d.lng}&travelmode=driving`;
+      document.getElementById('openGoogleMapsLink').href = gmapsDirUrl;
+
+      const embedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(p.name + ', Chennai, Tamil Nadu to ' + d.name + ', Chennai, Tamil Nadu')}&t=&z=12&ie=UTF8&iwloc=&output=embed`;
+      document.getElementById('googleMapFrame').src = embedUrl;
+
+      renderMapModeButtons();
+      initOrUpdateLeafletMap(p, d, v);
+      resetSimulation();
+    }
+
+    function initOrUpdateLeafletMap(p, d, v) {
+      if (typeof L === 'undefined') return;
+      if (!mapInstance) {
+        mapInstance = L.map('rideMap', { zoomControl: true }).setView([p.lat, p.lng], 12);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri',
+          maxZoom: 18
+        }).addTo(mapInstance);
+      }
+
+      if (routeLine) mapInstance.removeLayer(routeLine);
+      if (pickupMarker) mapInstance.removeLayer(pickupMarker);
+      if (dropMarker) mapInstance.removeLayer(dropMarker);
+      if (vehicleMarker) mapInstance.removeLayer(vehicleMarker);
+
+      const pIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="background:#7c3aed;">P</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      const dIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="background:#09090b;">D</div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17]
+      });
+      const vIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="background:#a855f7;width:28px;height:28px;font-size:11px;">●</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14]
+      });
+
+      pickupMarker = L.marker([p.lat, p.lng], { icon: pIcon }).addTo(mapInstance).bindPopup(`<strong>Pickup:</strong> ${p.name}`);
+      dropMarker = L.marker([d.lat, d.lng], { icon: dIcon }).addTo(mapInstance).bindPopup(`<strong>Drop:</strong> ${d.name}`);
+      routeLine = L.polyline([[p.lat, p.lng], [d.lat, d.lng]], {
+        color: '#7c3aed',
+        weight: 5,
+        opacity: 0.9,
+        dashArray: '10, 8'
+      }).addTo(mapInstance);
+      vehicleMarker = L.marker([p.lat, p.lng], { icon: vIcon }).addTo(mapInstance).bindPopup(`${v.category} • ${v.name}`);
+
+      const bounds = L.latLngBounds([[p.lat, p.lng], [d.lat, d.lng]]);
+      mapInstance.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
+      setTimeout(() => mapInstance.invalidateSize(), 150);
+    }
+
+    function resetSimulation() {
+      clearInterval(simInterval);
+      simPlaying = false;
+      simProgress = 0;
+      updateSimUI();
+    }
+
+    function updateSimUI() {
+      const btn = document.getElementById('toggleSimBtn');
+      const bar = document.getElementById('simBar');
+      const pct = document.getElementById('simPct');
+      const status = document.getElementById('simStatus');
+
+      pct.textContent = `${Math.round(simProgress)}%`;
+      bar.style.width = `${simProgress}%`;
+      btn.innerHTML = `<i data-lucide="${simPlaying ? 'pause' : 'play'}" class="h-4 w-4"></i>`;
+
+      if (simProgress === 0) status.textContent = 'Ready to track captain';
+      else if (simProgress < 100) status.textContent = simPlaying ? 'Captain is on the route...' : 'Tracking paused';
+      else status.textContent = 'You have arrived! Share your feedback below.';
+
+      if (vehicleMarker) {
+        const p = getLocation(state.pickupId);
+        const d = getLocation(state.dropId);
+        const t = simProgress / 100;
+        vehicleMarker.setLatLng([p.lat + (d.lat - p.lat) * t, p.lng + (d.lng - p.lng) * t]);
+      }
+      lucide.createIcons();
+    }
+
+    document.getElementById('toggleSimBtn').addEventListener('click', () => {
+      if (simProgress >= 100) simProgress = 0;
+      simPlaying = !simPlaying;
+      clearInterval(simInterval);
+      if (simPlaying) {
+        simInterval = setInterval(() => {
+          simProgress = Math.min(100, simProgress + 2.5);
+          if (simProgress >= 100) {
+            simPlaying = false;
+            clearInterval(simInterval);
+            showToast('Ride completed! Please rate your experience.', 'star');
+          }
+          updateSimUI();
+        }, 180);
+      }
+      updateSimUI();
+    });
+
+    // ---------- Page 4: Customer Feedback ----------
+    const RATING_LABELS = ['', 'Poor', 'Fair', 'Good', 'Very Good', 'Excellent!'];
+
+    function renderStars() {
+      document.querySelectorAll('.star-btn').forEach((btn) => {
+        const s = Number(btn.dataset.star);
+        const svg = btn.querySelector('svg');
+        if (!svg) return;
+        if (s <= state.rating) {
+          svg.style.color = '#7c3aed';
+          svg.style.fill = '#7c3aed';
+        } else {
+          svg.style.color = '#d4d4d8';
+          svg.style.fill = 'none';
+        }
+      });
+      document.getElementById('ratingLabel').textContent =
+        state.rating > 0 ? RATING_LABELS[state.rating] : 'Tap to rate';
+    }
+
+    document.querySelectorAll('.star-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.rating = Number(btn.dataset.star);
+        document.getElementById('errRating').classList.add('hidden');
+        renderStars();
+      });
+    });
+
+    document.querySelectorAll('.fb-tag').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tag = btn.dataset.tag;
+        const idx = state.feedbackTags.indexOf(tag);
+        if (idx >= 0) {
+          state.feedbackTags.splice(idx, 1);
+          btn.className = 'fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400';
+        } else {
+          state.feedbackTags.push(tag);
+          btn.className = 'fb-tag rounded-full border border-purple-600 bg-purple-600 px-3.5 py-1.5 text-xs font-semibold text-white transition';
+        }
+      });
+    });
+
+    function renderReviews() {
+      const list = document.getElementById('reviewsList');
+      document.getElementById('reviewCount').textContent = String(state.reviews.length);
+      if (state.reviews.length === 0) {
+        list.innerHTML = `<p class="rounded-xl border border-dashed border-zinc-300 bg-white p-4 text-center text-xs font-medium text-zinc-500">No reviews yet. Submit your rating to see it saved here.</p>`;
+        return;
+      }
+      list.innerHTML = state.reviews
+        .slice()
+        .reverse()
+        .map(
+          (r) => `
+          <div class="rounded-xl border border-zinc-200 bg-white p-3.5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-zinc-950">${escapeHtml(r.name)}</span>
+              <span class="text-xs font-bold text-purple-700">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+            </div>
+            <p class="mt-0.5 text-[11px] font-medium text-zinc-500">${escapeHtml(r.vehicle)} • ${escapeHtml(r.route)} • ₹${r.fare}</p>
+            ${
+              r.tags.length
+                ? `<div class="mt-2 flex flex-wrap gap-1">${r.tags.map((t) => `<span class="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-800">${escapeHtml(t)}</span>`).join('')}</div>`
+                : ''
+            }
+            ${r.comment ? `<p class="mt-2 text-xs text-zinc-700 leading-relaxed">${escapeHtml(r.comment)}</p>` : ''}
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    document.getElementById('feedbackForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (state.rating === 0) {
+        document.getElementById('errRating').classList.remove('hidden');
+        return;
+      }
+      const p = getLocation(state.pickupId);
+      const d = getLocation(state.dropId);
+      const v = getVehicle(state.selectedVehicleId);
+      const km = getDistanceKm();
+      const review = {
+        name: state.customer.name || 'Guest Rider',
+        vehicle: `${v.category} (${v.name})`,
+        route: `${p.name} → ${d.name}`,
+        fare: getFare(km),
+        rating: state.rating,
+        tags: [...state.feedbackTags],
+        comment: document.getElementById('feedbackComment').value.trim()
+      };
+      state.reviews.push(review);
+      try {
+        localStorage.setItem('rapidgo_reviews', JSON.stringify(state.reviews));
+      } catch (err) {}
+
+      // Reset feedback inputs
+      state.rating = 0;
+      state.feedbackTags = [];
+      document.getElementById('feedbackComment').value = '';
+      document.querySelectorAll('.fb-tag').forEach((b) => {
+        b.className = 'fb-tag rounded-full border border-zinc-200 bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-purple-400';
+      });
+      renderStars();
+      renderReviews();
+      showToast('Thank you! Your feedback has been submitted.', 'heart');
+
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 70, spread: 60, origin: { y: 0.7 }, colors: ['#7c3aed', '#a855f7', '#09090b', '#ffffff'] });
+      }
+    });
+
+    document.getElementById('newRideBtn').addEventListener('click', () => {
+      resetSimulation();
+      goToPage(2);
+      showToast('Ready for your next ride!', 'sparkles');
+    });
+
+    // Global nav listeners
+    document.querySelectorAll('.step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => goToPage(Number(btn.dataset.step)));
+    });
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => goToPage(Number(btn.dataset.goto)));
+    });
+
+    // ---------- Init ----------
+    initLocationSelectors();
+    renderStepper();
+    renderVehicles();
+    updateFareSummary();
+    renderReviews();
+    lucide.createIcons();
+    renderStars();
+  </script>
+</body>
+</html>
