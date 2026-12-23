@@ -713,7 +713,7 @@
   <script>
     // ---------- Backend API Configuration ----------
     const RENDER_BACKEND_URL = 'https://rapidgo-kevg.onrender.com';
-    const API_BASE = /^https?:$/i.test(window.location.protocol) && !/localhost|127\.0\.0\.1/i.test(window.location.hostname)
+    const API_BASE = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)
       ? window.location.origin
       : RENDER_BACKEND_URL;
 
@@ -795,7 +795,7 @@
       const headerDot = document.getElementById('headerDot');
       const headerText = document.getElementById('headerConnText');
       try {
-        const res = await fetch(API_BASE + '/api/health', { method: 'GET' });
+        const res = await fetch(API_BASE + '/api/health', { method: 'GET', cache: 'no-store', mode: 'cors' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         sideDot.className = 'h-2 w-2 rounded-full bg-emerald-400';
@@ -1116,6 +1116,8 @@
       try {
         const res = await fetch(API_BASE + '/api/orders', {
           method: 'POST',
+          mode: 'cors',
+          cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
@@ -1129,7 +1131,7 @@
       } catch (err) {
         state.lastOrderId = `LOCAL-${Math.floor(100000 + Math.random() * 900000)}`;
         badgeText.textContent = `Ride #${state.lastOrderId} (Offline)`;
-        statusMsg.innerHTML = `<span class="text-amber-700 font-bold">⚠ Offline preview:</span> Could not reach ${escapeHtml(API_BASE)}/api/orders.`;
+        statusMsg.innerHTML = `<span class="text-red-700 font-bold">⚠ Sync failed (${escapeHtml(err.message || 'Network error')}):</span> <button type="button" onclick="dispatchOrderToBackend()" class="ml-1 underline font-bold text-purple-700">Retry</button>`;
         showToast('Preview mode: ride shown locally.', 'alert-circle');
       }
     }
@@ -1295,9 +1297,11 @@
     document.querySelectorAll('.step-btn').forEach((btn) => btn.addEventListener('click', () => goToPage(Number(btn.dataset.step))));
     document.querySelectorAll('.nav-btn').forEach((btn) => btn.addEventListener('click', () => goToPage(Number(btn.dataset.goto))));
 
-    // ---------- Register Service Worker ----------
+    // ---------- Service Worker (clear stale cached versions) ----------
     if ('serviceWorker' in navigator && /^https?:$/i.test(window.location.protocol)) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.update().catch(() => {}));
+      }).catch(() => {});
     }
 
     // ---------- Init ----------
